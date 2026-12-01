@@ -34,6 +34,10 @@ type Customer = {
   isVerifiedStudent?: boolean;
   discountType?: "birthday" | "student" | "monthly" | "none";
   discountRate?: number;
+  stampCount?: number;
+  freeCoffeeAvailable?: boolean;
+  totalPaidCoffees?: number;
+  totalFreeCoffees?: number;
   monthlyReward?: {
     id: string;
     name: string;
@@ -135,6 +139,25 @@ const translations = {
     pointsUnit: "points",
     branchGenclik: "Gənclik",
     branch28May: "28 May",
+
+    stampCard: "Coffee Stamp Card",
+    stampDescription: "Buy 7 paid coffees and get 1 free coffee!",
+    stampsProgress: "Stamp progress",
+    paidCoffeeCount: "Number of paid coffees",
+    paidCoffeeNote:
+      "Only paid coffees count. Desserts and other products do not count.",
+    totalPaidCoffees: "Total paid coffees",
+    totalFreeCoffees: "Total free coffees",
+    freeCoffeeReady: "Free coffee is available!",
+    freeCoffeeWaiting: "7 paid coffees are needed for a free coffee.",
+    redeemFreeCoffee: "Redeem Free Coffee",
+    confirmFreeCoffee:
+      "Confirm that the customer is receiving their free coffee? This will reset the stamp card to 0/7.",
+    freeCoffeeSuccess: "Free coffee successfully redeemed!",
+    freeCoffeeError: "Could not redeem free coffee.",
+    invalidCoffeeCount:
+      "Enter a whole number of paid coffees between 0 and 100.",
+    stamps: "stamps",
   },
 
   AZ: {
@@ -217,6 +240,25 @@ const translations = {
     pointsUnit: "xal",
     branchGenclik: "Gənclik",
     branch28May: "28 May",
+
+    stampCard: "Qəhvə möhür kartı",
+    stampDescription: "7 ödənişli qəhvə al, 1 qəhvəni pulsuz qazan!",
+    stampsProgress: "Möhür irəliləyişi",
+    paidCoffeeCount: "Ödənişli qəhvələrin sayı",
+    paidCoffeeNote:
+      "Yalnız ödənişli qəhvələr sayılır. Desertlər və digər məhsullar daxil deyil.",
+    totalPaidCoffees: "Ümumi ödənişli qəhvələr",
+    totalFreeCoffees: "Ümumi pulsuz qəhvələr",
+    freeCoffeeReady: "Pulsuz qəhvə hüququ aktivdir!",
+    freeCoffeeWaiting: "Pulsuz qəhvə üçün 7 ödənişli qəhvə lazımdır.",
+    redeemFreeCoffee: "Pulsuz qəhvəni təqdim et",
+    confirmFreeCoffee:
+      "Müştərinin pulsuz qəhvəsini aldığını təsdiqləyirsiniz? Möhür kartı 0/7 olacaq.",
+    freeCoffeeSuccess: "Pulsuz qəhvə uğurla təqdim edildi!",
+    freeCoffeeError: "Pulsuz qəhvəni qeyd etmək mümkün olmadı.",
+    invalidCoffeeCount:
+      "0–100 arasında tam ədəd ödənişli qəhvə sayı daxil edin.",
+    stamps: "möhür",
   },
 };
 
@@ -226,6 +268,7 @@ export default function CashierPage() {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningRef = useRef(false);
   const purchaseKeyRef = useRef<string | null>(null);
+  const freeCoffeeKeyRef = useRef<string | null>(null);
 
   const [language, setLanguage] = useState<Language>("EN");
   const t = translations[language];
@@ -242,11 +285,16 @@ export default function CashierPage() {
 
   const [purchaseAmount, setPurchaseAmount] = useState("");
   const [redeemPoints, setRedeemPoints] = useState("0");
+  const [paidCoffeeCount, setPaidCoffeeCount] = useState("0");
   const [branch, setBranch] = useState("Gənclik");
 
   const [transactionLoading, setTransactionLoading] = useState(false);
   const [transactionMessage, setTransactionMessage] = useState("");
   const [transactionSuccess, setTransactionSuccess] = useState(false);
+
+  const [freeCoffeeLoading, setFreeCoffeeLoading] = useState(false);
+  const [freeCoffeeMessage, setFreeCoffeeMessage] = useState("");
+  const [freeCoffeeSuccess, setFreeCoffeeSuccess] = useState(false);
 
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -401,9 +449,13 @@ export default function CashierPage() {
     setQrToken("");
     setTransactionMessage("");
     setTransactionSuccess(false);
+    setFreeCoffeeMessage("");
+    setFreeCoffeeSuccess(false);
     setPurchaseAmount("");
     setRedeemPoints("0");
+    setPaidCoffeeCount("0");
     purchaseKeyRef.current = null;
+    freeCoffeeKeyRef.current = null;
 
     try {
       const {
@@ -452,6 +504,7 @@ export default function CashierPage() {
 
     const amount = Number(purchaseAmount);
     const pointsToRedeem = Number(redeemPoints);
+    const coffeeCount = Number(paidCoffeeCount);
 
     if (
       !Number.isFinite(amount) ||
@@ -470,6 +523,16 @@ export default function CashierPage() {
       pointsToRedeem % 100 !== 0
     ) {
       setTransactionMessage(t.validPoints);
+      setTransactionSuccess(false);
+      return;
+    }
+
+    if (
+      !Number.isInteger(coffeeCount) ||
+      coffeeCount < 0 ||
+      coffeeCount > 100
+    ) {
+      setTransactionMessage(t.invalidCoffeeCount);
       setTransactionSuccess(false);
       return;
     }
@@ -520,6 +583,7 @@ export default function CashierPage() {
           branch,
           idempotencyKey: purchaseKeyRef.current,
           pointsToRedeem,
+          coffeeCount,
         }),
         cache: "no-store",
       });
@@ -569,6 +633,23 @@ export default function CashierPage() {
                 result.discountType === "monthly"
                   ? 0
                   : previous.discountRate,
+
+              stampCount:
+                typeof result.stampCount === "number"
+                  ? result.stampCount
+                  : previous.stampCount,
+              freeCoffeeAvailable:
+                typeof result.freeCoffeeAvailable === "boolean"
+                  ? result.freeCoffeeAvailable
+                  : previous.freeCoffeeAvailable,
+              totalPaidCoffees:
+                typeof result.totalPaidCoffees === "number"
+                  ? result.totalPaidCoffees
+                  : previous.totalPaidCoffees,
+              totalFreeCoffees:
+                typeof result.totalFreeCoffees === "number"
+                  ? result.totalFreeCoffees
+                  : previous.totalFreeCoffees,
             }
           : previous
       );
@@ -585,6 +666,7 @@ export default function CashierPage() {
 
       setPurchaseAmount("");
       setRedeemPoints("0");
+      setPaidCoffeeCount("0");
 
       setTransactionMessage(
         `${t.purchaseSuccess} ${actualPointsRedeemed} ${t.redeemed} ${actualDiscount.toFixed(
@@ -607,6 +689,97 @@ export default function CashierPage() {
     }
   }
 
+  // Redeem the customer's free coffee
+  async function handleFreeCoffeeRedemption() {
+    if (!customer || !qrToken) {
+      setFreeCoffeeMessage(t.scanFirst);
+      setFreeCoffeeSuccess(false);
+      return;
+    }
+
+    if (!customer.freeCoffeeAvailable) {
+      return;
+    }
+
+    const confirmed = window.confirm(t.confirmFreeCoffee);
+
+    if (!confirmed) return;
+
+    setFreeCoffeeLoading(true);
+    setFreeCoffeeMessage("");
+    setFreeCoffeeSuccess(false);
+
+    if (!freeCoffeeKeyRef.current) {
+      freeCoffeeKeyRef.current = crypto.randomUUID();
+    }
+
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session) {
+        throw new Error(t.signInAgain);
+      }
+
+      const response = await fetch("/api/cashier/free-coffee", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          qrToken,
+          branch,
+          idempotencyKey: freeCoffeeKeyRef.current,
+        }),
+        cache: "no-store",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || t.freeCoffeeError);
+      }
+
+      freeCoffeeKeyRef.current = null;
+
+      setCustomer((previous) =>
+        previous
+          ? {
+              ...previous,
+              stampCount:
+                typeof result.stampCount === "number"
+                  ? result.stampCount
+                  : 0,
+              freeCoffeeAvailable:
+                typeof result.freeCoffeeAvailable === "boolean"
+                  ? result.freeCoffeeAvailable
+                  : false,
+              totalPaidCoffees:
+                typeof result.totalPaidCoffees === "number"
+                  ? result.totalPaidCoffees
+                  : previous.totalPaidCoffees,
+              totalFreeCoffees:
+                typeof result.totalFreeCoffees === "number"
+                  ? result.totalFreeCoffees
+                  : (previous.totalFreeCoffees ?? 0) + 1,
+            }
+          : previous
+      );
+
+      setFreeCoffeeMessage(t.freeCoffeeSuccess);
+      setFreeCoffeeSuccess(true);
+    } catch (err) {
+      setFreeCoffeeMessage(
+        err instanceof Error ? err.message : t.freeCoffeeError
+      );
+      setFreeCoffeeSuccess(false);
+    } finally {
+      setFreeCoffeeLoading(false);
+    }
+  }
+
   // Start camera
   async function startScanner() {
     try {
@@ -615,9 +788,13 @@ export default function CashierPage() {
       setQrToken("");
       setTransactionMessage("");
       setTransactionSuccess(false);
+      setFreeCoffeeMessage("");
+      setFreeCoffeeSuccess(false);
       setPurchaseAmount("");
       setRedeemPoints("0");
+      setPaidCoffeeCount("0");
       purchaseKeyRef.current = null;
+      freeCoffeeKeyRef.current = null;
 
       const scanner = new Html5Qrcode("cashier-qr-reader");
       scannerRef.current = scanner;
@@ -690,6 +867,11 @@ export default function CashierPage() {
       </main>
     );
   }
+
+  const currentStampCount = Math.min(
+    7,
+    Math.max(0, customer?.stampCount ?? 0)
+  );
 
   return (
     <main className="min-h-screen bg-[#FCFAF6] px-5 py-8 pb-28 text-[#49372C]">
@@ -859,6 +1041,126 @@ export default function CashierPage() {
               {t.accountIdentified}
             </p>
 
+            {/* COFFEE STAMP CARD */}
+
+            <div className="mt-6 rounded-2xl border border-[#E9D9C5] bg-[#FCFAF6] p-5">
+
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-[#F0E6DA] p-3">
+                  <Coffee className="text-[#A08065]" size={25} />
+                </div>
+
+                <div>
+                  <h4 className="text-xl font-black">
+                    {t.stampCard}
+                  </h4>
+
+                  <p className="mt-1 text-sm text-[#806F62]">
+                    {t.stampDescription}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 flex items-center justify-between gap-3">
+                <p className="text-sm font-bold text-[#795b45]">
+                  {t.stampsProgress}
+                </p>
+
+                <p className="text-lg font-black text-[#76563F]">
+                  {currentStampCount}/7
+                </p>
+              </div>
+
+              <div className="mt-4 grid grid-cols-7 gap-2">
+                {Array.from({ length: 7 }).map((_, index) => {
+                  const filled = index < currentStampCount;
+
+                  return (
+                    <div
+                      key={index}
+                      className={`flex aspect-square items-center justify-center rounded-xl border ${
+                        filled
+                          ? "border-[#A08065] bg-[#A08065] text-white"
+                          : "border-[#E9D9C5] bg-white text-[#C5A889]"
+                      }`}
+                    >
+                      <Coffee size={20} />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {customer.freeCoffeeAvailable ? (
+                <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4">
+                  <p className="font-black text-green-800">
+                    {t.freeCoffeeReady}
+                  </p>
+
+                  <button
+                    onClick={handleFreeCoffeeRedemption}
+                    disabled={
+                      freeCoffeeLoading || transactionLoading
+                    }
+                    className="mt-4 flex w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-[#A08065] px-5 py-4 font-bold text-white transition hover:bg-[#80624D] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {freeCoffeeLoading ? (
+                      <>
+                        <Loader2
+                          size={20}
+                          className="animate-spin"
+                        />
+                        {t.processing}
+                      </>
+                    ) : (
+                      <>
+                        <Gift size={20} />
+                        {t.redeemFreeCoffee}
+                      </>
+                    )}
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-5 rounded-xl bg-[#F0E6DA] p-3 text-sm font-medium text-[#795b45]">
+                  {t.freeCoffeeWaiting}
+                </p>
+              )}
+
+              {freeCoffeeMessage && (
+                <p
+                  className={`mt-4 rounded-xl p-3 text-sm font-bold ${
+                    freeCoffeeSuccess
+                      ? "bg-green-50 text-green-800"
+                      : "bg-red-50 text-red-700"
+                  }`}
+                >
+                  {freeCoffeeMessage}
+                </p>
+              )}
+
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-white p-3">
+                  <p className="text-xs text-[#806F62]">
+                    {t.totalPaidCoffees}
+                  </p>
+
+                  <p className="mt-1 text-xl font-black text-[#76563F]">
+                    {customer.totalPaidCoffees ?? 0}
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white p-3">
+                  <p className="text-xs text-[#806F62]">
+                    {t.totalFreeCoffees}
+                  </p>
+
+                  <p className="mt-1 text-xl font-black text-[#76563F]">
+                    {customer.totalFreeCoffees ?? 0}
+                  </p>
+                </div>
+              </div>
+
+            </div>
+
             {/* CUSTOMER DISCOUNTS */}
 
             <div className="mt-5 rounded-2xl border border-[#E9D9C5] bg-[#FCFAF6] p-5">
@@ -948,6 +1250,31 @@ export default function CashierPage() {
                 className="mt-2 w-full rounded-2xl border border-[#EDE3D8] bg-[#FBF8F3] px-5 py-4 text-lg outline-none focus:border-[#A08065]"
               />
 
+              {/* PAID COFFEE COUNT */}
+
+              <label className="mt-6 block text-base font-bold">
+                {t.paidCoffeeCount}
+              </label>
+
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={paidCoffeeCount}
+                onChange={(e) => {
+                  setPaidCoffeeCount(e.target.value);
+                  purchaseKeyRef.current = null;
+                }}
+                disabled={transactionLoading}
+                placeholder="0"
+                className="mt-2 w-full rounded-2xl border border-[#EDE3D8] bg-[#FBF8F3] px-5 py-4 text-lg outline-none focus:border-[#A08065]"
+              />
+
+              <p className="mt-2 text-sm leading-6 text-[#806F62]">
+                {t.paidCoffeeNote}
+              </p>
+
               {/* BONUS REDEMPTION */}
 
               <div className="mt-7 rounded-2xl border border-[#E9D9C5] bg-[#FCFAF6] p-5">
@@ -1032,7 +1359,7 @@ export default function CashierPage() {
               <select
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
-                disabled={transactionLoading}
+                disabled={transactionLoading || freeCoffeeLoading}
                 className="mt-2 w-full cursor-pointer rounded-2xl border border-[#EDE3D8] bg-[#FBF8F3] px-5 py-4 text-base outline-none focus:border-[#A08065]"
               >
                 <option value="Gənclik">
@@ -1151,6 +1478,7 @@ export default function CashierPage() {
                 onClick={handlePurchase}
                 disabled={
                   transactionLoading ||
+                  freeCoffeeLoading ||
                   !purchaseAmount ||
                   !Number.isFinite(amountValue) ||
                   amountValue <= 0 ||

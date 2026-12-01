@@ -231,7 +231,32 @@ export async function POST(request: NextRequest) {
       throw new Error("Could not load monthly member reward.");
     }
 
-    // 14. Update QR last used time
+    // 14. Load coffee stamp information
+    const { data: coffeeStamps, error: stampsError } =
+      await adminClient
+        .from("coffee_stamps")
+        .select(
+          "stamp_count, free_coffee_available, total_paid_coffees, total_free_coffees"
+        )
+        .eq("user_id", customerId)
+        .maybeSingle();
+
+    if (stampsError) {
+      throw new Error("Could not load coffee stamp information.");
+    }
+
+    const stampCount = coffeeStamps?.stamp_count ?? 0;
+
+    const freeCoffeeAvailable =
+      coffeeStamps?.free_coffee_available ?? false;
+
+    const totalPaidCoffees =
+      coffeeStamps?.total_paid_coffees ?? 0;
+
+    const totalFreeCoffees =
+      coffeeStamps?.total_free_coffees ?? 0;
+
+    // 15. Update QR last used time
     const { error: updateError } = await adminClient
       .from("customer_qr_tokens")
       .update({ last_used_at: new Date().toISOString() })
@@ -241,7 +266,7 @@ export async function POST(request: NextRequest) {
       throw new Error("Could not update QR usage.");
     }
 
-    // 15. Return customer information
+    // 16. Return customer information
     return NextResponse.json(
       {
         success: true,
@@ -258,6 +283,12 @@ export async function POST(request: NextRequest) {
 
           discountType,
           discountRate,
+
+          // Coffee stamp information
+          stampCount,
+          freeCoffeeAvailable,
+          totalPaidCoffees,
+          totalFreeCoffees,
 
           monthlyReward: monthlyReward
             ? {

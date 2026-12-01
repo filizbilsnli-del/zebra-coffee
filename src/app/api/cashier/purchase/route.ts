@@ -72,6 +72,7 @@ export async function POST(request: NextRequest) {
       branch,
       idempotencyKey,
       pointsToRedeem = 0,
+      coffeeCount = 0,
     } = body;
 
     // Validate QR token
@@ -121,6 +122,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate paid coffee count
+    if (
+      typeof coffeeCount !== "number" ||
+      !Number.isInteger(coffeeCount) ||
+      coffeeCount < 0 ||
+      coffeeCount > 100
+    ) {
+      return NextResponse.json(
+        { error: "Invalid paid coffee count." },
+        { status: 400 }
+      );
+    }
+
     // Validate idempotency key
     const uuidPattern =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -140,7 +154,7 @@ export async function POST(request: NextRequest) {
       .update(qrToken)
       .digest("hex");
 
-    // Database calculates and applies all discounts.
+    // Database calculates discounts, points and coffee stamps atomically.
     const { data, error } = await adminClient.rpc(
       "cashier_record_purchase",
       {
@@ -150,6 +164,7 @@ export async function POST(request: NextRequest) {
         p_branch: branch,
         p_idempotency_key: idempotencyKey,
         p_points_to_redeem: pointsToRedeem,
+        p_coffee_count: coffeeCount,
       }
     );
 
@@ -180,6 +195,10 @@ export async function POST(request: NextRequest) {
           Number((amount - (data.discountAmount ?? 0)).toFixed(2)),
         balanceAfter: data.balanceAfter ?? null,
         monthlyRewardUsed: data.monthlyRewardUsed ?? false,
+        stampCount: data.stampCount ?? 0,
+        freeCoffeeAvailable: data.freeCoffeeAvailable ?? false,
+        totalPaidCoffees: data.totalPaidCoffees ?? 0,
+        totalFreeCoffees: data.totalFreeCoffees ?? 0,
       },
       {
         headers: {
