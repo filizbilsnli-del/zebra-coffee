@@ -73,10 +73,11 @@ export default function ProfilePage() {
         setBirthDate(data.birth_date ?? "");
         setStudentStatus(data.student_status ?? "not_student");
 
-        setIsStudent(
-          data.student_status === "pending" ||
-            data.student_status === "verified"
-        );
+     setIsStudent(
+  data.student_status === "pending" ||
+    data.student_status === "verified" ||
+    data.student_status === "rejected"
+);
       }
 
       const { data: verification } = await supabase

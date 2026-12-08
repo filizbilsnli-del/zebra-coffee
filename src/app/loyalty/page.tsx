@@ -9,6 +9,7 @@ import {
   Coffee,
   Gift,
   ArrowLeft,
+  ArrowUpRight,
   Star,
   History,
   LogOut,
@@ -21,7 +22,13 @@ import {
   Crown,
   Sparkles,
   Award,
+  Gem,
+  Lock,
   TrendingUp,
+  Cake,
+  Clock,
+  ChevronRight,
+  CheckCircle2,
 } from "lucide-react";
 
 import { supabase } from "@/lib/supabase";
@@ -49,6 +56,18 @@ type MonthlyReward = {
   level?: string;
   message?: string;
 };
+
+/* Zebra Card üzərindəki zərif dalğalı zolaqlar */
+const CARD_STRIPE_PATHS = Array.from({ length: 9 }, (_, i) => {
+  const x = -30 + i * 52;
+  const w = 14 + (i % 3) * 6;
+  const bend = (i % 2 ? 1 : -1) * (22 + i * 3);
+  return `M${x},-10 Q${x + bend + 45},140 ${x - 10},290 L${x - 10 + w},290 Q${
+    x + bend + 45 + w
+  },140 ${x + w},-10 Z`;
+});
+
+const delay = (ms: number) => ({ animationDelay: `${ms}ms` });
 
 export default function LoyaltyPage() {
   const router = useRouter();
@@ -83,7 +102,7 @@ export default function LoyaltyPage() {
       max: 100,
       name: "Coffee Beginner",
       nameAZ: "Qəhvə həvəskarı",
-      emoji: "☕",
+      Icon: Coffee,
       reward: "No extra monthly reward",
       rewardAZ: "Əlavə aylıq mükafat yoxdur",
       description: "Collect points to unlock your first member reward.",
@@ -94,7 +113,7 @@ export default function LoyaltyPage() {
       max: 300,
       name: "Zebra Friend",
       nameAZ: "Zebra dostu",
-      emoji: "🦓",
+      Icon: Star,
       reward: "5% extra monthly discount",
       rewardAZ: "5% əlavə aylıq endirim",
       description:
@@ -107,7 +126,7 @@ export default function LoyaltyPage() {
       max: 600,
       name: "Coffee Lover",
       nameAZ: "Qəhvə sevən",
-      emoji: "⭐",
+      Icon: Award,
       reward: "One free espresso shot or syrup",
       rewardAZ: "Bir pulsuz espresso shot və ya sirop",
       description:
@@ -120,7 +139,7 @@ export default function LoyaltyPage() {
       max: 1000,
       name: "Gold Member",
       nameAZ: "Qızıl üzv",
-      emoji: "👑",
+      Icon: Crown,
       reward: "One free size upgrade",
       rewardAZ: "Bir dəfə pulsuz ölçü artırılması",
       description:
@@ -133,7 +152,7 @@ export default function LoyaltyPage() {
       max: Infinity,
       name: "Zebra Legend",
       nameAZ: "Zebra əfsanəsi",
-      emoji: "💎",
+      Icon: Gem,
       reward: "One free standard drink",
       rewardAZ: "Bir pulsuz standart içki",
       description:
@@ -148,42 +167,6 @@ export default function LoyaltyPage() {
     levels[0];
 
   const nextLevel = levels[levels.indexOf(currentLevel) + 1];
-
-  const levelTheme = {
-    "Coffee Beginner": {
-      background: "from-[#EADFD3] via-[#F8F1E9] to-[#DCC9B5]",
-      badge: "bg-[#80563D]",
-      text: "text-[#68452F]",
-      border: "border-[#C9AD93]",
-    },
-    "Zebra Friend": {
-      background: "from-[#F5DDBB] via-[#FFF4E3] to-[#E9C18D]",
-      badge: "bg-[#A66B2C]",
-      text: "text-[#8A551F]",
-      border: "border-[#D9B27D]",
-    },
-    "Coffee Lover": {
-      background: "from-[#E9DDF5] via-[#F8F2FC] to-[#D6C2EA]",
-      badge: "bg-[#7952A3]",
-      text: "text-[#68418E]",
-      border: "border-[#C5A9DD]",
-    },
-    "Gold Member": {
-      background: "from-[#F8E6A9] via-[#FFF8DC] to-[#EACB70]",
-      badge: "bg-[#A77B12]",
-      text: "text-[#8A6410]",
-      border: "border-[#D8B94E]",
-    },
-    "Zebra Legend": {
-      background: "from-[#C9E5ED] via-[#EDF8FC] to-[#A9D3E1]",
-      badge: "bg-[#28758D]",
-      text: "text-[#205F73]",
-      border: "border-[#8CC1D1]",
-    },
-  };
-
-  const activeTheme =
-    levelTheme[currentLevel.name as keyof typeof levelTheme];
 
   const pointsToNextLevel = nextLevel
     ? Math.max(0, nextLevel.min - lifetimePoints)
@@ -250,19 +233,13 @@ export default function LoyaltyPage() {
             .order("created_at", { ascending: false }),
         ]);
 
-        if (profileResult.error) {
-          throw profileResult.error;
-        }
-
-        if (transactionResult.error) {
-          throw transactionResult.error;
-        }
+        if (profileResult.error) throw profileResult.error;
+        if (transactionResult.error) throw transactionResult.error;
 
         setProfile(profileResult.data as Profile | null);
         setTransactions(transactionResult.data ?? []);
       } catch (err) {
         console.error("Loyalty loading error:", err);
-
         setError(
           t(
             "Could not load your rewards. Please try again.",
@@ -297,427 +274,703 @@ export default function LoyaltyPage() {
   }
 
   function monthlyRewardName() {
-    const rewardName = monthlyReward?.reward_name;
+    const rewardName = monthlyReward?.reward_name ?? monthlyReward?.reward;
 
     if (rewardName === "5% monthly member discount") {
       return t("5% monthly member discount", "5% aylıq üzv endirimi");
     }
-
     if (rewardName === "One free espresso shot or syrup") {
       return t(
         "One free espresso shot or syrup",
         "Bir pulsuz espresso shot və ya sirop"
       );
     }
-
     if (rewardName === "One free size upgrade") {
       return t("One free size upgrade", "Bir dəfə pulsuz ölçü artırılması");
     }
-
     if (rewardName === "One free standard drink") {
       return t("One free standard drink", "Bir pulsuz standart içki");
     }
 
-    return rewardName ?? "";
+    return rewardName || t(currentLevel.reward, currentLevel.rewardAZ);
   }
 
-  const cardClass =
-    "rounded-[2rem] border border-[#EEE5DA] bg-white p-6 shadow-[0_8px_30px_rgba(52,35,29,0.05)] sm:p-8";
-
-  const mutedText = "text-[#78675B]";
+  const CurrentIcon = currentLevel.Icon;
+  const eyebrow =
+    "text-[10px] font-black uppercase tracking-[0.28em] sm:text-[11px]";
 
   return (
-    <main className="min-h-screen bg-[#FBF8F3] px-4 py-8 pb-32 text-[#34231D] sm:px-6">
-      <div className="mx-auto max-w-5xl">
-        {/* HEADER */}
-        <header className="mb-8">
+    <main className="zr-page relative min-h-screen overflow-hidden bg-[#FAF1E4] px-4 pb-12 pt-5 text-[#2A160C] sm:px-6 lg:px-8">
+      <style jsx global>{`
+        @keyframes zrRise {
+          from {
+            opacity: 0;
+            transform: translateY(22px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes zrFloat {
+          0%,
+          100% {
+            transform: translateY(0) rotate(var(--r, 0deg));
+          }
+          50% {
+            transform: translateY(-10px) rotate(var(--r, 0deg));
+          }
+        }
+        @keyframes zrShimmer {
+          0% {
+            transform: translateX(-120%);
+          }
+          100% {
+            transform: translateX(260%);
+          }
+        }
+        @keyframes zrPulse {
+          0%,
+          100% {
+            box-shadow: 0 0 0 0 rgba(217, 160, 102, 0.55);
+          }
+          50% {
+            box-shadow: 0 0 0 10px rgba(217, 160, 102, 0);
+          }
+        }
+
+        .zr-rise {
+          opacity: 0;
+          animation: zrRise 800ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+        }
+        .zr-float {
+          animation: zrFloat 6s ease-in-out infinite;
+        }
+        .zr-float-slow {
+          animation: zrFloat 8s ease-in-out infinite;
+        }
+        .zr-pulse {
+          animation: zrPulse 2.4s ease-in-out infinite;
+        }
+        .zr-shimmer::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          width: 40%;
+          background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(255, 255, 255, 0.55),
+            transparent
+          );
+          animation: zrShimmer 2.8s ease-in-out infinite;
+        }
+
+        .zr-stripes {
+          background-image: repeating-linear-gradient(
+            118deg,
+            currentColor 0,
+            currentColor 9px,
+            transparent 9px,
+            transparent 24px
+          );
+        }
+        .zr-grain {
+          background-image: radial-gradient(
+            rgba(42, 22, 12, 0.045) 1px,
+            transparent 1px
+          );
+          background-size: 18px 18px;
+        }
+
+        .zr-lift {
+          transition: transform 400ms cubic-bezier(0.2, 0.7, 0.2, 1),
+            box-shadow 400ms ease, border-color 400ms ease;
+        }
+        .zr-lift:hover {
+          transform: translateY(-6px);
+          box-shadow: 0 28px 50px -22px rgba(60, 28, 10, 0.35);
+        }
+
+        .zr-btn {
+          transition: transform 250ms ease, background-color 250ms ease,
+            box-shadow 250ms ease;
+        }
+        .zr-btn:hover {
+          transform: translateY(-3px);
+        }
+        .zr-btn:active {
+          transform: translateY(0) scale(0.98);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .zr-page *,
+          .zr-page *::before,
+          .zr-page *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+          .zr-rise {
+            opacity: 1;
+          }
+        }
+      `}</style>
+
+      {/* İsti krem arxa plan teksturası */}
+      <div className="zr-grain pointer-events-none absolute inset-0" />
+      <div className="pointer-events-none absolute -left-32 top-[480px] h-96 w-96 rounded-full bg-[#E9C79C]/35 blur-3xl" />
+      <div className="pointer-events-none absolute -right-32 top-[1250px] h-96 w-96 rounded-full bg-[#D9A066]/20 blur-3xl" />
+
+      <div className="relative mx-auto max-w-[1360px]">
+        {/* TOP BAR */}
+        <header className="zr-rise mb-4 flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#E8DED2] bg-white px-5 py-3 text-sm font-bold text-[#80563D] shadow-sm transition hover:bg-[#F5EDE3]"
+            className="zr-btn group inline-flex items-center gap-2 rounded-full border border-[#E5CFB3] bg-white/85 px-4 py-2.5 text-sm font-bold text-[#6B3A1B] shadow-sm backdrop-blur hover:bg-white sm:px-5"
           >
-            <ArrowLeft size={17} />
+            <ArrowLeft
+              size={16}
+              className="transition-transform group-hover:-translate-x-1"
+            />
             {t("Home", "Ana səhifə")}
           </Link>
+
+          <div className="flex items-center gap-3">
+            <span className="h-px w-8 bg-[#B97A3E]/60" />
+            <span className={`${eyebrow} text-[#9A5F2E]`}>
+              Zebra Rewards Club
+            </span>
+          </div>
         </header>
+        {/* ============ ZEBRA PREMIUM PHOTO HERO ============ */}
+        <section className="relative isolate overflow-hidden rounded-[2rem] border border-[#D9A066]/30 bg-[#241208] text-[#FFF8EE] shadow-[0_30px_80px_-30px_rgba(42,22,12,0.65)] sm:rounded-[2.5rem]">
 
-        {/* HERO */}
-        <section className="relative mb-10 overflow-hidden rounded-[2rem] border border-[#EEE5DA] bg-gradient-to-br from-white via-[#FBF8F3] to-[#F0E6DA] px-6 py-12 text-center shadow-sm sm:px-12">
-          <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#C89B6D]/10" />
-          <div className="absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-[#80563D]/5" />
+          {/* REAL COFFEE BACKGROUND */}
+          <img
+            src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=2400&q=90"
+            alt="Coffee shop atmosphere"
+            className="absolute inset-0 -z-20 h-full w-full object-cover"
+          />
 
-          <div className="relative">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#80563D] text-white shadow-lg shadow-[#80563D]/20">
-              <Gift size={30} />
+          {/* DARK OVERLAY */}
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#1A0D07]/95 via-[#241208]/85 to-[#241208]/55" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#1A0D07]/65 via-transparent to-[#1A0D07]/20" />
+
+          {/* DECORATIVE GLOW */}
+          <div className="pointer-events-none absolute -right-24 -top-24 -z-10 h-80 w-80 rounded-full bg-[#D99A57]/20 blur-[100px]" />
+          <div className="pointer-events-none absolute -bottom-32 left-1/3 -z-10 h-80 w-80 rounded-full bg-[#9B5728]/20 blur-[100px]" />
+
+          <div className="relative grid items-center gap-8 px-6 py-10 sm:px-10 sm:py-14 lg:min-h-[590px] lg:grid-cols-[0.9fr_1.1fr] lg:gap-5 lg:px-14 lg:py-14">
+
+            {/* LEFT: TEXT */}
+            <div className="relative z-10 max-w-xl">
+
+              <div
+                className="zr-rise mb-6 inline-flex items-center gap-2 rounded-full border border-[#E9B47A]/40 bg-black/30 px-4 py-2 backdrop-blur-md"
+                style={delay(80)}
+              >
+                <Star size={14} className="fill-[#E9B47A] text-[#E9B47A]" />
+                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-[#F3C58E] sm:text-xs">
+                  Zebra Rewards Club
+                </span>
+              </div>
+
+              <h1
+                className="zr-rise font-serif text-[3.4rem] font-black leading-[0.94] tracking-tight text-white sm:text-7xl lg:text-[5.4rem]"
+                style={delay(160)}
+              >
+                {t("Your", "Sənin")}
+                <br />
+                <span className="text-[#E9B47A]">
+                  {t("rewards", "bonusların")}
+                </span>
+              </h1>
+
+              <p
+                className="zr-rise mt-6 max-w-md text-base font-medium leading-7 text-[#F4E4D0] sm:text-lg sm:leading-8"
+                style={delay(260)}
+              >
+                {t(
+                  "Every cup brings you closer to something special.",
+                  "Hər fincan səni xüsusi bir mükafata yaxınlaşdırır."
+                )}
+              </p>
+
+              <div
+                className="zr-rise mt-8 flex flex-wrap items-center gap-3"
+                style={delay(360)}
+              >
+                <Link
+                  href="/menu"
+                  className="zr-btn group inline-flex items-center gap-2 rounded-full bg-[#C0813F] px-7 py-3.5 text-sm font-black text-white shadow-[0_12px_30px_-8px_rgba(192,129,63,0.65)] hover:bg-[#D19450]"
+                >
+                  {t("Explore menu", "Menyuya bax")}
+                  <ArrowUpRight
+                    size={16}
+                    className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                  />
+                </Link>
+
+                <a
+                  href="#member-level"
+                  className="zr-btn inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-7 py-3.5 text-sm font-bold text-white backdrop-blur-md hover:bg-white/20"
+                >
+                  {t("My rewards", "Mükafatlarım")}
+                  <ChevronRight size={15} />
+                </a>
+              </div>
+
+              {/* SMALL TRUST DETAIL */}
+              <div
+                className="zr-rise mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-semibold text-[#E8CFB5]"
+                style={delay(440)}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Sparkles size={15} className="text-[#E9B47A]" />
+                  {t("Exclusive member benefits", "Üzvlərə özəl üstünlüklər")}
+                </span>
+                <span className="hidden h-4 w-px bg-white/25 sm:block" />
+                <span className="inline-flex items-center gap-2">
+                  <Coffee size={15} className="text-[#E9B47A]" />
+                  {t("Every cup counts", "Hər fincan dəyərlidir")}
+                </span>
+              </div>
             </div>
 
-            <p className="mb-3 text-xs font-black tracking-[0.35em] text-[#A08065]">
-              ZEBRA REWARDS
-            </p>
+            {/* RIGHT: PHOTO COLLAGE + ZEBRA CARD */}
+            <div className="relative mx-auto flex min-h-[390px] w-full max-w-[590px] items-center justify-center sm:min-h-[460px]">
 
-            <h1 className="text-4xl font-black tracking-tight text-[#34231D] sm:text-5xl">
-              {t("Your rewards", "Sənin bonusların")}
-            </h1>
+              {/* BACK PHOTO */}
+              <div className="absolute right-0 top-1 h-48 w-40 overflow-hidden rounded-[1.7rem] border border-white/30 shadow-2xl sm:right-5 sm:top-0 sm:h-64 sm:w-52">
+                <img
+                  src="https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=900&q=85"
+                  alt="Coffee cup"
+                  className="h-full w-full object-cover"
+                />
+              </div>
 
-            <p className={`mx-auto mt-4 max-w-lg text-sm leading-6 ${mutedText}`}>
-              {t(
-                "Every coffee brings you closer to a reward.",
-                "Hər qəhvə səni yeni mükafata yaxınlaşdırır."
-              )}
-            </p>
+              {/* SECOND PHOTO */}
+              <div className="absolute bottom-0 left-0 h-44 w-40 overflow-hidden rounded-[1.7rem] border border-white/30 shadow-2xl sm:bottom-1 sm:left-3 sm:h-60 sm:w-52">
+                <img
+                  src="https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=900&q=85"
+                  alt="Freshly prepared coffee"
+                  className="h-full w-full object-cover"
+                />
+              </div>
 
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <span className="rounded-full border border-[#E8DED2] bg-white px-4 py-2 text-xs font-bold text-[#80563D]">
-                ☕ {t("Earn points", "Bonus qazan")}
-              </span>
-              <span className="rounded-full border border-[#E8DED2] bg-white px-4 py-2 text-xs font-bold text-[#80563D]">
-                🎁 {t("Unlock rewards", "Mükafatları aç")}
-              </span>
+              {/* FLOATING POINTS BADGE */}
+              <div
+                className="zr-float absolute left-0 top-2 z-30 rounded-2xl border border-[#F0C58E]/50 bg-[#FFF8EE] px-4 py-3 text-[#2A160C] shadow-2xl sm:left-1 sm:top-5"
+                style={{ ["--r" as string]: "-4deg" }}
+              >
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#A9692F]">
+                  100 {t("PTS", "BAL")}
+                </p>
+                <p className="font-serif text-xl font-black">
+                  = 1 AZN
+                </p>
+              </div>
+
+              {/* ZEBRA MEMBER CARD */}
+              <div
+                className="zr-float relative z-20 w-[min(88%,370px)] overflow-hidden rounded-[1.8rem] border border-[#D9A066]/50 bg-gradient-to-br from-[#472714]/95 via-[#2B160B]/95 to-[#160B05]/95 p-5 text-[#FBEEDB] shadow-[0_35px_75px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:w-[390px] sm:rounded-[2rem] sm:p-7"
+                style={{ ["--r" as string]: "2deg", animationDelay: "-2s" }}
+              >
+
+                {/* ZEBRA PATTERN */}
+                <svg
+                  viewBox="0 0 400 260"
+                  className="pointer-events-none absolute inset-0 h-full w-full opacity-20"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  {CARD_STRIPE_PATHS.map((d, i) => (
+                    <path key={i} d={d} fill="#D9A066" />
+                  ))}
+                </svg>
+
+                {/* CARD HEADER */}
+                <div className="relative flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[#E9B47A]">
+                      ZEBRA CARD
+                    </p>
+                    <p className="mt-1 max-w-[220px] truncate text-sm font-bold text-[#FBEEDB]">
+                      {loading
+                        ? "…"
+                        : profile?.full_name ||
+                          t("Coffee lover", "Qəhvə sevəni")}
+                    </p>
+                  </div>
+
+                  <div className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg border border-[#F3C58E]/60 bg-gradient-to-br from-[#F3C58E] via-[#D9A066] to-[#B57638] shadow-inner">
+                    <div className="grid h-6 w-8 grid-cols-3 gap-0.5 opacity-60">
+                      <span className="rounded-[2px] border border-[#4A2814]" />
+                      <span className="rounded-[2px] border border-[#4A2814]" />
+                      <span className="rounded-[2px] border border-[#4A2814]" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* POINT BALANCE */}
+                <div className="relative mt-7">
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#D9A066]">
+                    {t("Available balance", "Mövcud balans")}
+                  </p>
+
+                  <p className="mt-2 font-serif text-4xl font-black leading-none text-white sm:text-5xl">
+                    {loading ? "—" : balance.toLocaleString()}
+                    <span className="ml-2 text-sm font-bold text-[#E9B47A]">
+                      {t("pts", "bal")}
+                    </span>
+                  </p>
+
+                  <p className="mt-2 text-sm font-bold text-[#E9B47A]">
+                    = {moneyValue} AZN
+                  </p>
+                </div>
+
+                {/* CARD FOOTER */}
+                <div className="relative mt-7 flex items-end justify-between gap-3 border-t border-white/15 pt-4">
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#C69A70]">
+                      {t("MEMBER LEVEL", "ÜZVLÜK SƏVİYYƏSİ")}
+                    </p>
+
+                    <p className="mt-1 flex items-center gap-2 font-serif text-base font-black text-white">
+                      <CurrentIcon size={16} className="shrink-0 text-[#E9B47A]" />
+                      <span className="truncate">
+                        {loading
+                          ? "—"
+                          : t(currentLevel.name, currentLevel.nameAZ)}
+                      </span>
+                    </p>
+
+                    {nextLevel && !loading && (
+                      <p className="mt-1 text-[10px] text-[#D9B996]">
+                        {pointsToNextLevel} {t("pts left", "bal qalıb")}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex h-8 shrink-0 items-end gap-[2px] opacity-80">
+                    {[2, 1, 3, 1, 2, 1, 3, 2, 1, 2, 3, 1].map((w, idx) => (
+                      <span
+                        key={idx}
+                        style={{ width: `${w}px` }}
+                        className="h-full rounded-[1px] bg-[#E6CFB4]"
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* DECORATIVE SMALL COFFEE DETAIL */}
+              <div className="absolute bottom-3 right-1 z-30 hidden h-20 w-20 overflow-hidden rounded-full border-[3px] border-[#FBEEDB] shadow-xl sm:block">
+                <img
+                  src="https://images.unsplash.com/photo-1494314671902-399b18174975?auto=format&fit=crop&w=400&q=85"
+                  alt="Coffee detail"
+                  className="h-full w-full object-cover"
+                />
+              </div>
             </div>
           </div>
         </section>
+       
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-24">
-            <Loader2 className="animate-spin text-[#80563D]" size={38} />
-            <p className={`mt-4 text-sm font-medium ${mutedText}`}>
-              {t("Loading your rewards...", "Bonusların yüklənir...")}
-            </p>
+          <div className="flex justify-center py-20">
+            <Loader2 className="animate-spin text-[#B9773A]" size={38} />
           </div>
         ) : (
-          <>
+          <div className="mt-4 space-y-6 sm:mt-6 sm:space-y-8">
             {error && (
-              <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800">
+              <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                 {error}
-              </div>
+              </p>
             )}
 
-            {/* PROFILE */}
-            <section className={`${cardClass} mb-8`}>
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F5EDE3] text-[#80563D]">
-                    <UserRound size={23} />
-                  </div>
+            {/* ============ OVERVIEW BENTO ============ */}
+            <section id="member-level" className="grid gap-5 lg:grid-cols-12">
+{/* BALANCE CARD */}
+<div
+  className="zr-rise zr-lift relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#C98A47] via-[#A9692F] to-[#7A4519] p-6 text-white shadow-[0_24px_50px_-26px_rgba(122,69,25,0.8)] sm:p-8 lg:col-span-5"
+  style={delay(80)}
+>
+  <div className="zr-stripes pointer-events-none absolute -right-10 -top-10 h-56 w-56 rotate-12 text-white opacity-[0.07]" />
+  <div className="pointer-events-none absolute -bottom-16 -left-10 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
 
+  <div className="relative flex items-center justify-between gap-3">
+    <div className="flex items-center gap-3">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/20">
+        <Wallet size={22} />
+      </div>
+      <div>
+        <p className={`${eyebrow} text-[#FBE3C4]`}>
+          {t("Points balance", "Bonus balansı")}
+        </p>
+        <p className="font-serif text-lg font-bold">
+          {t("Your balance", "Balansın")}
+        </p>
+      </div>
+    </div>
+    <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-black">
+      100 {t("pts", "bal")} = 1 AZN
+    </span>
+  </div>
+
+  <p className="relative mt-7 font-serif text-6xl font-black leading-none sm:text-7xl">
+    {balance.toLocaleString()}
+    <span className="ml-2 text-lg font-bold text-[#FBE3C4]">
+      {t("points", "bal")}
+    </span>
+  </p>
+
+  <p className="relative mt-3 inline-flex items-center rounded-full bg-white/20 px-4 py-1.5 text-sm font-black">
+    = {moneyValue} AZN
+  </p>
+
+  <div className="relative mt-7 grid grid-cols-2 gap-3">
+    <div className="rounded-2xl bg-black/15 p-4">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FBE3C4]">
+        <TrendingUp size={13} />
+        {t("Earned", "Qazanılıb")}
+      </p>
+      <p className="mt-1 font-serif text-2xl font-black">+{earned}</p>
+    </div>
+    <div className="rounded-2xl bg-black/15 p-4">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FBE3C4]">
+        <Wallet size={13} />
+        {t("Redeemed", "İstifadə edilib")}
+      </p>
+      <p className="mt-1 font-serif text-2xl font-black">-{redeemed}</p>
+    </div>
+  </div>
+
+  <p className="relative mt-4 text-xs font-semibold text-[#FBE3C4]">
+    {t("100 points = 1 AZN discount", "100 bal = 1 AZN endirim")}
+  </p>
+</div>
+              {/* LEVEL CARD */}
+              <div
+                className="zr-rise zr-lift relative overflow-hidden rounded-[2rem] border border-[#E9D3B6] bg-[#FFFAF2] p-6 shadow-[0_20px_45px_-30px_rgba(60,28,10,0.5)] sm:p-8 lg:col-span-7"
+                style={delay(160)}
+              >
+                <div className="zr-stripes pointer-events-none absolute -right-8 bottom-0 h-40 w-64 text-[#2A160C] opacity-[0.04]" />
+
+                <div className="relative flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-xl font-black">
-                      {t("My profile", "Profilim")}
+                    <p className={`${eyebrow} text-[#A9692F]`}>
+                      {t("Your current level", "Hazırkı səviyyən")}
+                    </p>
+                    <h2 className="mt-2 font-serif text-4xl font-black leading-tight sm:text-5xl">
+                      {t(currentLevel.name, currentLevel.nameAZ)}
                     </h2>
-                    <p className={`mt-1 text-xs ${mutedText}`}>
-                      {t("Your account information", "Hesab məlumatların")}
+                    <p className="mt-2 text-sm font-semibold text-[#7A5A44]">
+                      {lifetimePoints.toLocaleString()}{" "}
+                      {t("lifetime points", "ümumi qazanılmış bal")}
                     </p>
                   </div>
+
+                  <div className="zr-pulse flex h-16 w-16 items-center justify-center rounded-2xl bg-[#2A160C] text-[#E9B47A] sm:h-20 sm:w-20">
+                    <CurrentIcon size={32} />
+                  </div>
                 </div>
 
-                <Link
-                  href="/profile"
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#F0E6DA] px-5 py-3 text-xs font-bold text-[#80563D] transition hover:bg-[#E8D8C7]"
-                >
-                  <Pencil size={14} />
-                  {t("Edit profile", "Redaktə et")}
-                </Link>
+                {nextLevel ? (
+                  <div className="relative mt-8">
+                    <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+                      <span className="text-sm font-bold text-[#4A2814]">
+                        {t("Next level", "Növbəti səviyyə")}:{" "}
+                        <span className="font-serif italic text-[#A9692F]">
+                          {t(nextLevel.name, nextLevel.nameAZ)}
+                        </span>
+                      </span>
+                      <span className="rounded-full bg-[#2A160C] px-3 py-1 text-xs font-black text-[#EDBA7E]">
+                        {pointsToNextLevel} {t("points left", "bal qalıb")}
+                      </span>
+                    </div>
+
+                    <div className="relative h-4 overflow-hidden rounded-full bg-[#F0E0C8]">
+                      <div
+                        className="zr-shimmer relative h-full overflow-hidden rounded-full bg-gradient-to-r from-[#B9773A] via-[#D9A066] to-[#F0C690] transition-all duration-1000"
+                        style={{ width: `${levelProgress}%` }}
+                      />
+                    </div>
+
+                    <p className="mt-2 text-right text-xs font-bold text-[#7A5A44]">
+                      {Math.round(levelProgress)}%{" "}
+                      {t("completed", "tamamlanıb")}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="relative mt-8 flex items-center gap-2 text-sm font-black text-[#A9692F]">
+                    <Crown size={18} />
+                    {t(
+                      "You have reached the highest level!",
+                      "Ən yüksək səviyyəyə çatmısan!"
+                    )}
+                  </p>
+                )}
+
+                <p className="relative mt-5 border-t border-[#EBD7BD] pt-4 text-xs font-semibold text-[#8A6A52]">
+                  {t(
+                    "Redeeming points does not reduce your member level.",
+                    "Bonuslardan istifadə üzvlük səviyyəni azaltmır."
+                  )}
+                </p>
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-3">
-                <div className="rounded-2xl bg-[#FBF8F3] p-4">
-                  <p className={`text-xs font-medium ${mutedText}`}>
-                    {t("Full name", "Ad və soyad")}
-                  </p>
-                  <p className="mt-2 break-words font-bold text-[#34231D]">
-                    {profile?.full_name || t("Not provided", "Qeyd edilməyib")}
-                  </p>
-                </div>
+              {/* PROFILE STRIP */}
+              <div
+                className="zr-rise relative overflow-hidden rounded-[2rem] border border-[#E9D3B6] bg-gradient-to-r from-[#FFF8EE] to-[#F6E4CB] p-5 sm:p-6 lg:col-span-12"
+                style={delay(240)}
+              >
+                <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#2A160C] text-[#E9B47A] sm:h-[72px] sm:w-[72px]">
+                      <span className="absolute inset-1 rounded-full border border-dashed border-[#E9B47A]/50" />
+                      <UserRound size={32} />
+                    </div>
 
-                <div className="rounded-2xl bg-[#FBF8F3] p-4">
-                  <p className={`text-xs font-medium ${mutedText}`}>Email</p>
-                  <p className="mt-2 break-all font-bold text-[#34231D]">
-                    {userEmail}
-                  </p>
-                </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-serif text-xl font-black sm:text-2xl">
+                        {profile?.full_name ||
+                          t("Coffee lover", "Qəhvə sevəni")}
+                      </p>
+                      <p className="mt-0.5 break-all text-xs font-medium text-[#7A5A44]">
+                        {userEmail}
+                      </p>
+                    </div>
+                  </div>
 
-                <div className="rounded-2xl bg-[#FBF8F3] p-4">
-                  <p className={`text-xs font-medium ${mutedText}`}>
-                    {t("Date of birth", "Doğum tarixi")}
-                  </p>
-                  <p className="mt-2 flex items-center gap-2 font-bold text-[#34231D]">
-                    <CalendarDays
-                      size={17}
-                      className="shrink-0 text-[#A08065]"
-                    />
-                    {profile?.birth_date || t("Not provided", "Qeyd edilməyib")}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {profile?.birth_date && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CFB3] bg-white/80 px-3.5 py-2 text-xs font-bold text-[#4A2814]">
+                        <CalendarDays size={14} className="text-[#A9692F]" />
+                        {profile.birth_date}
+                      </span>
+                    )}
+
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5CFB3] bg-white/80 px-3.5 py-2 text-xs font-bold text-[#4A2814]">
+                      <GraduationCap size={14} className="text-[#A9692F]" />
+                      {studentStatusText()}
+                    </span>
+
+                    <Link
+                      href="/profile"
+                      className="zr-btn inline-flex items-center gap-2 rounded-full bg-[#2A160C] px-4 py-2 text-xs font-bold text-[#FBEEDB] hover:bg-[#3F2213]"
+                    >
+                      <Pencil size={13} />
+                      {t("Edit profile", "Profili redaktə et")}
+                    </Link>
+                  </div>
                 </div>
               </div>
             </section>
 
-            {/* MEMBER LEVEL */}
-            <section
-              className={`mb-8 overflow-hidden rounded-[2rem] border ${activeTheme.border} bg-gradient-to-br ${activeTheme.background} p-6 shadow-md transition-all duration-700 sm:p-9`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-5">
-                <div className="max-w-xl">
-                  <p className="text-xs font-black tracking-[0.25em] text-[#A08065]">
-                    ZEBRA REWARDS CLUB
-                  </p>
-
-                  <h2 className="mt-3 text-2xl font-black text-[#34231D] sm:text-3xl">
-                    {t("Your member level", "Sənin üzvlük səviyyən")}
-                  </h2>
-
-                  <p className={`mt-3 text-sm leading-6 ${mutedText}`}>
-                    {t(
-                      "Your level is based on all points you have ever earned.",
-                      "Səviyyən indiyə qədər qazandığın bütün bonuslara əsaslanır."
-                    )}
-                  </p>
-                </div>
-
-                <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-white/70 bg-white text-4xl shadow-md">
-                  {currentLevel.emoji}
-                </div>
-              </div>
-
-              {/* CURRENT LEVEL */}
+            {/* ============ ROADMAP + REWARDS & HAPPY HOUR ============ */}
+            <section className="grid gap-5 lg:grid-cols-12">
               <div
-                className={`mt-7 rounded-2xl border-2 ${activeTheme.border} bg-white/90 p-6 shadow-md transition-all duration-700`}
+                className="zr-rise rounded-[2rem] border border-[#E9D3B6] bg-[#FFFAF2] p-6 shadow-[0_20px_45px_-30px_rgba(60,28,10,0.45)] sm:p-8 lg:col-span-7"
+                style={delay(120)}
               >
-                <div className={`flex items-center gap-2 ${activeTheme.text}`}>
-                  <Crown size={17} />
-                  <p className="text-xs font-black tracking-widest">
-                    {t("CURRENT LEVEL", "HAZIRKI SƏVİYYƏ")}
-                  </p>
-                </div>
-
-                <h3 className={`mt-3 text-3xl font-black ${activeTheme.text}`}>
-                  {t(currentLevel.name, currentLevel.nameAZ)}
-                </h3>
-
-                <p className={`mt-2 text-sm font-semibold ${mutedText}`}>
-                  {lifetimePoints}{" "}
-                  {t("lifetime points", "ümumi qazanılmış bal")}
+                <p className={`${eyebrow} text-[#A9692F]`}>
+                  {t("Roadmap", "Yol xəritəsi")}
                 </p>
-              </div>
+                <h2 className="mt-1 font-serif text-3xl font-black sm:text-4xl">
+                  {t("Membership levels", "Üzvlük səviyyələri")}
+                </h2>
 
-              {/* VISIBLE MONTHLY GIFT */}
-              <div className="mt-5 rounded-2xl border-2 border-[#D8B990] bg-white p-6 shadow-md">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#F5E6D2] text-[#A66B2C]">
-                    <Gift size={29} />
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-xs font-black tracking-widest text-[#A66B2C]">
-                        {t("YOUR MONTHLY MEMBER GIFT", "AYLIQ ÜZV HƏDİYYƏN")}
-                      </p>
-
-                      <span className="rounded-full bg-[#F5E6D2] px-3 py-1 text-[10px] font-black text-[#8A551F]">
-                        {t("MEMBER BENEFIT", "ÜZV ÜSTÜNLÜYÜ")}
-                      </span>
-                    </div>
-
-                    <h3 className="mt-3 text-xl font-black text-[#34231D] sm:text-2xl">
-                      {t(currentLevel.reward, currentLevel.rewardAZ)}
-                    </h3>
-
-                    <p className="mt-2 text-sm leading-6 text-[#78675B]">
-                      {t(
-                        currentLevel.description,
-                        currentLevel.descriptionAZ
-                      )}
-                    </p>
-
-                    {currentLevel.min > 0 && (
-                      <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#F5EDE3] px-4 py-2 text-xs font-bold text-[#80563D]">
-                        <Sparkles size={15} />
-                        {t(
-                          "Your level's monthly benefit",
-                          "Üzvlük səviyyənə uyğun aylıq hədiyyə"
-                        )}
-                      </p>
-                    )}
-
-                    {currentLevel.min === 0 && (
-                      <p className="mt-4 text-xs font-semibold text-[#A08065]">
-                        {t(
-                          "Earn more points to unlock your first monthly gift.",
-                          "İlk aylıq hədiyyəni açmaq üçün daha çox bonus balı topla."
-                        )}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* PROGRESS */}
-              {nextLevel ? (
-                <div className="mt-7">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span className="font-bold text-[#604532]">
-                      {t("Next level:", "Növbəti səviyyə:")}{" "}
-                      {t(nextLevel.name, nextLevel.nameAZ)}
-                    </span>
-
-                    <span className="font-black text-[#80563D]">
-                      {pointsToNextLevel} {t("points left", "bal qalıb")}
-                    </span>
-                  </div>
-
-                  <div className="h-3 overflow-hidden rounded-full bg-white shadow-inner">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#A08065] to-[#C89B6D] transition-all duration-700"
-                      style={{ width: `${levelProgress}%` }}
-                    />
-                  </div>
-
-                  <p className={`mt-2 text-xs ${mutedText}`}>
-                    {Math.round(levelProgress)}%{" "}
-                    {t("completed", "tamamlanıb")}
-                  </p>
-                </div>
-              ) : (
-                <div className="mt-6 rounded-2xl bg-white/80 p-4">
-                  <p className="font-bold text-[#80563D]">
-                    {t(
-                      "Congratulations! You have reached the highest level!",
-                      "Təbriklər! Ən yüksək səviyyəyə çatmısan!"
-                    )}
-                  </p>
-                </div>
-              )}
-
-              <p className={`mt-5 text-xs leading-5 ${mutedText}`}>
-                {t(
-                  "Redeeming points does not reduce your member level.",
-                  "Bonuslardan istifadə etmək üzvlük səviyyəni azaltmır."
-                )}
-              </p>
-
-              {/* ALL LEVELS */}
-              <div className="mt-8">
-                <h3 className="mb-4 flex items-center gap-2 text-lg font-black text-[#34231D]">
-                  <Award size={20} className="text-[#A08065]" />
-                  {t("Explore all levels", "Bütün səviyyələr")}
-                </h3>
-
-                <div className="space-y-3">
-                  {levels.map((level) => {
-                    const isExpanded = expandedLevel === level.name;
-                    const isUnlocked = lifetimePoints >= level.min;
-                    const isCurrent = currentLevel.name === level.name;
-
-                    const range =
-                      level.max === Infinity
-                        ? "1000+"
-                        : `${level.min}–${level.max - 1}`;
+                <div className="mt-6 space-y-3">
+                  {levels.map((lvl) => {
+                    const LvlIcon = lvl.Icon;
+                    const unlocked = lifetimePoints >= lvl.min;
+                    const isCurrent = lvl.name === currentLevel.name;
+                    const isOpen = expandedLevel === lvl.name;
 
                     return (
                       <div
-                        key={level.name}
-                        className="overflow-hidden rounded-2xl border border-[#E8DED2] bg-white/90 shadow-sm transition-all duration-300 hover:border-[#C89B6D] hover:shadow-md"
+                        key={lvl.name}
+                        className={`rounded-2xl border transition-all ${
+                          isCurrent
+                            ? "border-[#D9A066] bg-[#F8E7CE]/70 shadow-sm"
+                            : unlocked
+                            ? "border-[#EAD6BC] bg-white/80"
+                            : "border-[#EFE1CE] bg-[#FDF9F3]"
+                        }`}
                       >
                         <button
                           type="button"
                           onClick={() =>
-                            setExpandedLevel(isExpanded ? null : level.name)
+                            setExpandedLevel(isOpen ? null : lvl.name)
                           }
-                          aria-expanded={isExpanded}
-                          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl p-4 text-left transition-all duration-300 hover:bg-[#F0E0CC] hover:shadow-inner focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A08065]"
+                          className="flex w-full items-center justify-between gap-4 p-4 text-left"
                         >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F5EDE3] text-2xl">
-                              {level.emoji}
-                            </span>
-
-                            <div className="min-w-0">
-                              <p className="font-black text-[#34231D]">
-                                {t(level.name, level.nameAZ)}
-                              </p>
-                              <p className={`mt-1 text-xs ${mutedText}`}>
-                                {range} {t("points", "bal")}
+                          <div className="flex items-center gap-3.5">
+                            <div
+                              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                                isCurrent
+                                  ? "bg-[#2A160C] text-[#E9B47A]"
+                                  : unlocked
+                                  ? "bg-[#E9C79C]/50 text-[#6B3A1B]"
+                                  : "bg-[#F3E7D7] text-[#A48870]"
+                              }`}
+                            >
+                              <LvlIcon size={20} />
+                            </div>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-serif text-base font-black sm:text-lg">
+                                  {t(lvl.name, lvl.nameAZ)}
+                                </span>
+                                {isCurrent && (
+                                  <span className="rounded-full bg-[#2A160C] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#EDBA7E]">
+                                    {t("Your level", "Sənin səviyyən")}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs font-semibold text-[#7A5A44]">
+                                {lvl.max === Infinity
+                                  ? `${lvl.min}+ ${t("pts", "bal")}`
+                                  : `${lvl.min}–${lvl.max - 1} ${t("pts", "bal")}`}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-2">
-                            {isCurrent && (
-                              <span className="rounded-full bg-[#80563D] px-3 py-1.5 text-[10px] font-bold text-white sm:text-xs">
-                                {t("Your level", "Sənin səviyyən")}
-                              </span>
-                            )}
-
-                            {!isCurrent && isUnlocked && (
-                              <span className="text-xs font-bold text-green-700">
+                          <div className="flex items-center gap-2.5">
+                            {unlocked ? (
+                              <span className="hidden items-center gap-1 text-xs font-bold text-[#6B3A1B] sm:inline-flex">
+                                <CheckCircle2
+                                  size={14}
+                                  className="text-[#A9692F]"
+                                />
                                 {t("Unlocked", "Açılıb")}
                               </span>
+                            ) : (
+                              <Lock size={15} className="text-[#B59B84]" />
                             )}
-
-                            <span className="text-xl font-bold text-[#80563D]">
-                              {isExpanded ? "−" : "+"}
-                            </span>
+                            <ChevronRight
+                              size={17}
+                              className={`text-[#8A6A52] transition-transform ${
+                                isOpen ? "rotate-90" : ""
+                              }`}
+                            />
                           </div>
                         </button>
 
-                        {isExpanded && (
-                          <div className="border-t border-[#EEE5DA] bg-[#FBF8F3] p-5">
-                            <p className={`text-sm leading-6 ${mutedText}`}>
-                              {t("Required points:", "Tələb olunan bonus bal:")}{" "}
-                              <strong className="text-[#34231D]">
-                                {range}
-                              </strong>
+                        {isOpen && (
+                          <div className="border-t border-[#EAD6BC]/80 px-4 pb-4 pt-3 text-xs leading-6 text-[#5E402B]">
+                            <p className="font-bold text-[#2A160C]">
+                              {t("Reward", "Mükafat")}:{" "}
+                              <span className="font-semibold text-[#9A5F2E]">
+                                {t(lvl.reward, lvl.rewardAZ)}
+                              </span>
                             </p>
-
-                            <div className="mt-4 rounded-2xl border border-[#E8DED2] bg-white p-5">
-                              <p className="flex items-center gap-2 text-xs font-black tracking-wider text-[#A08065]">
-                                <Gift size={15} />
-                                {t("MONTHLY GIFT", "AYLIQ HƏDİYYƏ")}
-                              </p>
-
-                              <p className="mt-3 text-lg font-black text-[#34231D]">
-                                {t(level.reward, level.rewardAZ)}
-                              </p>
-
-                              <p className={`mt-2 text-sm leading-6 ${mutedText}`}>
-                                {t(level.description, level.descriptionAZ)}
-                              </p>
-
-                              {level.min > 0 && (
-                                <p className="mt-3 text-xs font-bold text-[#80563D]">
-                                  {t(
-                                    "Available once per month.",
-                                    "Ayda bir dəfə istifadə edilə bilər."
-                                  )}
-                                </p>
-                              )}
-                            </div>
-
-                            {isCurrent && (
-                              <p className="mt-4 text-sm font-bold text-green-700">
-                                {t(
-                                  "This is your current level!",
-                                  "Bu, sənin hazırkı səviyyəndir!"
-                                )}
-                              </p>
-                            )}
-
-                            {!isUnlocked && (
-                              <p className="mt-4 text-sm font-bold text-[#80563D]">
-                                {level.min - lifetimePoints}{" "}
-                                {t(
-                                  "more points needed to unlock this level.",
-                                  "bal toplamalısan ki, bu səviyyəni açasan."
-                                )}
-                              </p>
-                            )}
-
-                            {isUnlocked && !isCurrent && (
-                              <p className="mt-4 text-sm font-bold text-green-700">
-                                {t(
-                                  "You have unlocked this level!",
-                                  "Bu səviyyəni artıq qazanmısan!"
-                                )}
-                              </p>
-                            )}
+                            <p className="mt-1">
+                              {t(lvl.description, lvl.descriptionAZ)}
+                            </p>
                           </div>
                         )}
                       </div>
@@ -725,357 +978,355 @@ export default function LoyaltyPage() {
                   })}
                 </div>
               </div>
-            </section>
 
-            {/* MONTHLY REWARD */}
-            <section className={`${cardClass} mb-8`}>
-              <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#F5EDE3] text-[#80563D]">
-                  <Gift size={27} />
-                </div>
+              <div className="space-y-5 lg:col-span-5">
+                <div
+                  className="zr-rise zr-lift relative overflow-hidden rounded-[2rem] border border-[#E9D3B6] bg-[#FFFAF2] p-6 shadow-[0_20px_45px_-30px_rgba(60,28,10,0.45)] sm:p-8"
+                  style={delay(180)}
+                >
+                  <div className="zr-stripes pointer-events-none absolute -right-8 -top-8 h-36 w-48 text-[#D9A066] opacity-[0.12]" />
 
-                <div>
-                  <p className="text-xs font-black tracking-[0.2em] text-[#A08065]">
-                    ZEBRA MONTHLY REWARD
+                  <div className="relative flex items-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2A160C] text-[#E9B47A]">
+                      <Gift size={20} />
+                    </div>
+                    <div>
+                      <p className={`${eyebrow} text-[#A9692F]`}>
+                        Zebra Monthly Reward
+                      </p>
+                      <h3 className="font-serif text-xl font-black">
+                        {t("Monthly gift", "Aylıq hədiyyə")}
+                      </h3>
+                    </div>
+                  </div>
+
+                  <p className="relative mt-6 text-[11px] font-black uppercase tracking-[0.22em] text-[#9A5F2E]">
+                    {t("This month's reward", "Bu ayın mükafatı")}
                   </p>
-                  <h2 className="mt-1 text-xl font-black text-[#34231D] sm:text-2xl">
-                    {t("Your monthly reward", "Aylıq mükafatın")}
-                  </h2>
-                </div>
-              </div>
+                  <p className="relative mt-2 font-serif text-2xl font-black leading-snug sm:text-3xl">
+                    {monthlyRewardName()}
+                  </p>
 
-              {monthlyReward?.reward_name ? (
-                <>
-                  <div className="mt-6 rounded-2xl border border-[#E8DED2] bg-[#FBF8F3] p-5">
-                    <p className="text-xs font-bold uppercase tracking-widest text-[#A08065]">
-                      {t("THIS MONTH'S REWARD", "BU AYIN MÜKAFATI")}
-                    </p>
-
-                    <h3 className="mt-3 text-xl font-black text-[#34231D]">
-                      {monthlyRewardName()}
-                    </h3>
-
+                  <div className="relative mt-5 flex flex-wrap items-center gap-2">
                     <span
-                      className={`mt-4 inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold ${
-                        monthlyReward.status === "used"
-                          ? "bg-gray-100 text-gray-700"
-                          : "bg-green-100 text-green-800"
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-black ${
+                        monthlyReward?.status === "used"
+                          ? "bg-[#EFE2D2] text-[#7A5A44]"
+                          : "bg-[#C98A47] text-white"
                       }`}
                     >
-                      <span className="h-2 w-2 rounded-full bg-current" />
-                      {monthlyReward.status === "used"
-                        ? t("Already used this month", "Bu ay istifadə edilib")
-                        : t("Available this month", "Bu ay istifadə üçün aktivdir")}
+                      <Sparkles size={13} />
+                      {monthlyReward?.status === "used"
+                        ? t("Used this month", "Bu ay istifadə edilib")
+                        : t("Active this month", "Bu ay aktivdir")}
                     </span>
                   </div>
 
-                  <p className={`mt-4 text-sm leading-6 ${mutedText}`}>
+                  <p className="relative mt-4 text-xs leading-5 text-[#7A5A44]">
                     {t(
-                      "Your monthly reward is based on your current membership level. You can use it once per month.",
-                      "Aylıq mükafatın hazırkı üzvlük səviyyənə əsaslanır. Bu mükafatdan ay ərzində yalnız bir dəfə istifadə edə bilərsən."
-                    )}
-                  </p>
-                </>
-              ) : (
-                <div className="mt-6 rounded-2xl bg-[#FBF8F3] p-5">
-                  <p className="text-sm leading-6 text-[#604532]">
-                    {t(
-                      "Reach 100 lifetime points to unlock your first monthly member reward.",
-                      "İlk aylıq üzv mükafatını açmaq üçün ümumilikdə 100 bal topla."
+                      "Monthly reward is based on your current member level and can be used once per month.",
+                      "Aylıq mükafat hazırkı üzvlük səviyyənə əsaslanır. Bu mükafatdan ay ərzində yalnız bir dəfə istifadə edə bilərsən."
                     )}
                   </p>
                 </div>
-              )}
-            </section>
 
-            {/* POINTS BALANCE */}
-            <section className="relative mb-8 overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#80563D] via-[#68452F] to-[#34231D] p-7 text-white shadow-xl sm:p-10">
-              <div className="absolute -right-12 -top-12 h-44 w-44 rounded-full border-[25px] border-white/5" />
-              <div className="absolute -bottom-20 -left-10 h-48 w-48 rounded-full bg-[#C89B6D]/10" />
+                <div
+                  className="zr-rise zr-lift relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#3A1F10] via-[#2A160C] to-[#1A0D07] p-6 text-[#FBEEDB] shadow-[0_24px_50px_-24px_rgba(42,22,12,0.85)] sm:p-8"
+                  style={delay(240)}
+                >
+                  <div className="zr-stripes pointer-events-none absolute -right-10 top-0 h-full w-48 text-[#FBEEDB] opacity-[0.06]" />
 
-              <div className="relative">
-                <div className="flex items-center gap-3 text-[#F0D9C0]">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10">
-                    <Star size={22} />
-                  </div>
-
-                  <span className="text-sm font-bold tracking-widest">
-                    {t("YOUR POINTS BALANCE", "BONUS BALANSIN")}
-                  </span>
-                </div>
-
-                <div className="mt-7 flex items-end gap-3">
-                  <span className="text-6xl font-black sm:text-7xl">
-                    {balance}
-                  </span>
-                  <span className="pb-2 text-lg font-semibold text-[#F0D9C0]">
-                    {t("points", "bal")}
-                  </span>
-                </div>
-
-                <div className="mt-5 inline-flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-5 py-4">
-                  <Wallet size={22} className="text-[#F0D9C0]" />
-                  <div>
-                    <p className="text-xs text-[#F0D9C0]">
-                      {t("Available value", "Bonusların dəyəri")}
-                    </p>
-                    <p className="mt-1 text-xl font-black">{moneyValue} AZN</p>
-                  </div>
-                </div>
-
-                <p className="mt-4 text-xs font-medium text-[#F0D9C0]">
-                  {t(
-                    "100 points = 1 AZN discount.",
-                    "100 bal = 1 AZN endirim."
-                  )}
-                </p>
-
-                <div className="mt-8 grid grid-cols-2 gap-4 border-t border-white/20 pt-6">
-                  <div>
-                    <p className="text-xs text-[#F0D9C0]">
-                      {t("Total earned", "Qazanılan")}
-                    </p>
-                    <p className="mt-2 text-3xl font-black">+{earned}</p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs text-[#F0D9C0]">
-                      {t("Total redeemed", "İstifadə edilən")}
-                    </p>
-                    <p className="mt-2 text-3xl font-black">-{redeemed}</p>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* HAPPY HOUR */}
-            <section className="mb-8 overflow-hidden rounded-[2rem] border border-[#E8D8C7] bg-gradient-to-br from-[#F0E6DA] to-[#FBF8F3] p-6 shadow-sm sm:p-9">
-              <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#80563D] text-white">
-                  <Coffee size={28} />
-                </div>
-
-                <div>
-                  <p className="text-xs font-black tracking-[0.25em] text-[#A08065]">
-                    ZEBRA HAPPY HOUR
-                  </p>
-                  <h2 className="mt-1 text-2xl font-black text-[#34231D]">
-                    {t("Double Points", "İkiqat bonus")}
-                  </h2>
-                </div>
-              </div>
-
-              <p className="mt-6 text-4xl font-black tracking-tight text-[#80563D]">
-                08:00 – 10:00
-              </p>
-
-              <p className={`mt-3 max-w-xl text-sm leading-6 ${mutedText}`}>
-                {t(
-                  "Order every day during Happy Hour and earn 2x loyalty points automatically!",
-                  "Hər gün Happy Hour saatlarında sifariş et və avtomatik olaraq 2 qat bonus qazan!"
-                )}
-              </p>
-
-              <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#E8D8C7] bg-white px-4 py-2 text-xs font-bold text-[#80563D]">
-                <Sparkles size={15} />
-                {t("No activation required", "Aktivləşdirməyə ehtiyac yoxdur")}
-              </div>
-            </section>
-
-            {/* DISCOUNTS */}
-            <section className="mb-10">
-              <div className="mb-6">
-                <p className="text-xs font-black tracking-[0.25em] text-[#A08065]">
-                  SPECIAL BENEFITS
-                </p>
-                <h2 className="mt-2 text-2xl font-black text-[#34231D]">
-                  {t("Your discounts", "Sənin endirimlərin")}
-                </h2>
-              </div>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                {/* BIRTHDAY */}
-                <div className="rounded-[2rem] border border-[#EEE5DA] bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md sm:p-7">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F5EDE3] text-[#80563D]">
-                    <Gift size={25} />
-                  </div>
-
-                  <h3 className="mt-5 text-lg font-black text-[#34231D]">
-                    {t("Birthday discount", "Ad günü endirimi")}
-                  </h3>
-
-                  <p className="my-3 text-5xl font-black text-[#A08065]">
-                    15%
-                  </p>
-
-                  <p className={`text-sm leading-6 ${mutedText}`}>
-                    {isBirthdayToday
-                      ? t(
-                          "Happy birthday! Your birthday discount is available today.",
-                          "Ad günün mübarək! Ad günü endirimin bu gün aktivdir."
-                        )
-                      : t(
-                          "Available on your birthday.",
-                          "Doğum günündə aktiv olacaq."
-                        )}
-                  </p>
-
-                  {isBirthdayToday && (
-                    <span className="mt-4 inline-flex rounded-full bg-green-100 px-4 py-2 text-xs font-bold text-green-800">
-                      {t("Available today", "Bu gün aktivdir")}
-                    </span>
-                  )}
-                </div>
-
-                {/* STUDENT */}
-                <div className="rounded-[2rem] border border-[#EEE5DA] bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md sm:p-7">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F5EDE3] text-[#80563D]">
-                    <GraduationCap size={25} />
-                  </div>
-
-                  <h3 className="mt-5 text-lg font-black text-[#34231D]">
-                    {t("Student discount", "Tələbə endirimi")}
-                  </h3>
-
-                  <p className="my-3 text-5xl font-black text-[#A08065]">
-                    10%
-                  </p>
-
-                  <p className={`text-sm leading-6 ${mutedText}`}>
-                    {studentStatusText()}
-                  </p>
-
-                  <span
-                    className={`mt-4 inline-flex rounded-full px-4 py-2 text-xs font-bold ${
-                      profile?.student_status === "verified"
-                        ? "bg-green-100 text-green-800"
-                        : profile?.student_status === "pending"
-                          ? "bg-yellow-100 text-yellow-800"
-                          : "bg-[#F0E6DA] text-[#80563D]"
-                    }`}
-                  >
-                    {profile?.student_status === "verified"
-                      ? t("Active", "Aktiv")
-                      : profile?.student_status === "pending"
-                        ? t("Under review", "Yoxlanılır")
-                        : t("Not active", "Aktiv deyil")}
-                  </span>
-                </div>
-              </div>
-            </section>
-
-            {/* HISTORY */}
-            <section className={`${cardClass} mb-8`}>
-              <div className="mb-6 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5EDE3] text-[#80563D]">
-                  <History size={22} />
-                </div>
-
-                <div>
-                  <h2 className="text-xl font-black text-[#34231D]">
-                    {t("Points history", "Bonus tarixçəsi")}
-                  </h2>
-                  <p className={`mt-1 text-xs ${mutedText}`}>
-                    {t(
-                      "Your recent loyalty transactions",
-                      "Son bonus əməliyyatların"
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              {transactions.length === 0 ? (
-                <div className="rounded-2xl bg-[#FBF8F3] py-12 text-center">
-                  <Coffee
-                    size={38}
-                    className="mx-auto mb-4 text-[#A08065]"
-                  />
-
-                  <p className="font-bold text-[#34231D]">
-                    {t("No rewards yet", "Hələ bonus yoxdur")}
-                  </p>
-
-                  <p className={`mt-2 text-sm ${mutedText}`}>
-                    {t(
-                      "Your points and transactions will appear here.",
-                      "Bonusların və əməliyyatların burada görünəcək."
-                    )}
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-[#EEE5DA]">
-                  {transactions.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-4 py-5"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                            item.transaction_type === "earned"
-                              ? "bg-green-50 text-green-700"
-                              : "bg-[#F5EDE3] text-[#80563D]"
-                          }`}
-                        >
-                          {item.transaction_type === "earned" ? (
-                            <TrendingUp size={19} />
-                          ) : (
-                            <Wallet size={19} />
-                          )}
-                        </div>
-
-                        <div className="min-w-0">
-                          <p className="break-words text-sm font-bold text-[#34231D]">
-                            {item.description ||
-                              (item.transaction_type === "earned"
-                                ? t("Points earned", "Bonus qazanıldı")
-                                : t("Points redeemed", "Bonus istifadə edildi"))}
-                          </p>
-
-                          <p className={`mt-1 text-xs ${mutedText}`}>
-                            {new Date(item.created_at).toLocaleDateString(
-                              isAZ ? "az-AZ" : "en-US"
-                            )}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`shrink-0 rounded-full px-3 py-2 text-sm font-black ${
-                          item.transaction_type === "earned"
-                            ? "bg-green-50 text-green-700"
-                            : "bg-[#F5EDE3] text-[#80563D]"
-                        }`}
-                      >
-                        {item.transaction_type === "earned" ? "+" : "-"}
-                        {Math.abs(item.points)}
-                      </span>
+                  <div className="relative flex items-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#D9A066]/35 bg-[#D9A066]/15 text-[#E9B47A]">
+                      <Clock size={20} />
                     </div>
-                  ))}
+                    <div>
+                      <p className={`${eyebrow} text-[#D9A066]`}>
+                        Zebra Happy Hour
+                      </p>
+                      <h3 className="font-serif text-xl font-black">
+                        {t("Happy hours", "Xoşbəxt saatlar")}
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div className="relative mt-6 flex items-baseline justify-between gap-4">
+                    <p className="font-serif text-4xl font-black tracking-tight sm:text-5xl">
+                      08:00–10:00
+                    </p>
+                    <span className="rounded-2xl bg-[#D9A066] px-3.5 py-1.5 font-serif text-2xl font-black text-[#2A160C]">
+                      2×
+                    </span>
+                  </div>
+
+                  <p className="relative mt-2 text-[11px] font-black uppercase tracking-[0.24em] text-[#E2AA6C]">
+                    {t("Bonus points", "Bonus bal")}
+                  </p>
+
+                  <p className="relative mt-3 text-sm leading-6 text-[#E3C9AB]">
+                    {t(
+                      "Order during Happy Hour every day and automatically earn 2× bonus points!",
+                      "Hər gün Happy Hour saatlarında sifariş et və avtomatik olaraq 2 qat bonus qazan!"
+                    )}
+                  </p>
+
+                  <div className="relative mt-5 inline-flex items-center gap-2 rounded-full border border-[#D9A066]/30 bg-white/5 px-3.5 py-1.5 text-xs font-bold text-[#F3DDC0]">
+                    <Sparkles size={13} className="text-[#E9B47A]" />
+                    {t("No activation needed", "Aktivləşdirməyə ehtiyac yoxdur")}
+                  </div>
                 </div>
-              )}
+              </div>
             </section>
 
-            {/* ACTION BUTTONS */}
-            <div className="flex flex-wrap justify-center gap-4 pb-5">
-              <Link
-                href="/menu"
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#80563D] px-7 py-4 text-sm font-bold text-white shadow-md transition hover:bg-[#68452F] hover:shadow-lg"
-              >
-                <Coffee size={18} />
-                {t("Explore menu", "Menyuya bax")}
-              </Link>
+ {/* ============ SPECIAL DISCOUNTS ============ */}
+<section className="zr-rise" style={delay(160)}>
+  <p className={`${eyebrow} text-[#A9692F]`}>Special benefits</p>
+  <h2 className="mt-1 font-serif text-3xl font-black sm:text-4xl">
+    {t("Your discounts", "Sənin endirimlərin")}
+  </h2>
 
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#E8DED2] bg-white px-7 py-4 text-sm font-bold text-[#80563D] transition hover:bg-[#F5EDE3]"
-              >
-                <LogOut size={18} />
-                {t("Sign out", "Çıxış")}
-              </button>
-            </div>
-          </>
+  <div className="mt-5 grid gap-5 md:grid-cols-2">
+    {/* BIRTHDAY DISCOUNT — FULL CARD PHOTO */}
+    <div className="zr-lift relative min-h-[260px] overflow-hidden rounded-[2rem] p-6 text-white shadow-[0_22px_45px_-26px_rgba(42,22,12,0.75)] sm:p-8">
+      <img
+        src="https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&q=85"
+        alt="Birthday cake"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-black/40" />
+
+      <div className="relative z-10 flex items-center justify-between gap-4">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-black/45 backdrop-blur-sm">
+          <Cake size={22} />
+        </div>
+        <span className="rounded-full bg-black/50 px-3.5 py-1 text-xs font-bold text-[#FBE3C4] backdrop-blur-sm">
+          {isBirthdayToday
+            ? t("Active today", "Bu gün aktivdir")
+            : t("On your birthday", "Doğum günündə")}
+        </span>
+      </div>
+
+      <p className="relative z-10 mt-7 font-serif text-5xl font-black drop-shadow sm:text-6xl">
+        15%{" "}
+        <span className="text-2xl font-bold sm:text-3xl">
+          {t("Birthday discount", "Ad günü endirimi")}
+        </span>
+      </p>
+
+      <p className="relative z-10 mt-3 text-sm font-medium text-[#FFF3E2] drop-shadow">
+        {t(
+          "Will be active on your birthday.",
+          "Doğum günündə aktiv olacaq."
+        )}
+      </p>
+    </div>
+
+    {/* STUDENT DISCOUNT — FULL CARD PHOTO */}
+    <div className="zr-lift relative min-h-[260px] overflow-hidden rounded-[2rem] p-6 text-white shadow-[0_22px_45px_-26px_rgba(42,22,12,0.75)] sm:p-8">
+      <img
+        src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=85"
+        alt="Students with coffee"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-black/45" />
+
+      <div className="relative z-10 flex items-center justify-between gap-4">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-black/45 text-[#E9B47A] backdrop-blur-sm">
+          <GraduationCap size={22} />
+        </div>
+        {profile?.student_status === "verified" && (
+          <span className="rounded-full bg-black/50 px-3.5 py-1 text-xs font-black text-[#FBEEDB] backdrop-blur-sm">
+            {t("Active", "Aktiv")}
+          </span>
+        )}
+      </div>
+
+      <p className="relative z-10 mt-7 font-serif text-3xl font-black text-[#F3C58E] drop-shadow sm:text-4xl">
+        {t("Student discount", "Tələbə endirimi")}
+      </p>
+      <p className="relative z-10 mt-1 font-serif text-5xl font-black text-white drop-shadow sm:text-6xl">
+        10%
+      </p>
+
+      <p className="relative z-10 mt-3 text-sm font-semibold text-[#FBEEDB] drop-shadow">
+        {studentStatusText()}
+      </p>
+    </div>
+  </div>
+</section>
+            {/* ============ TRANSACTION HISTORY ============ */}
+            <section
+              className="zr-rise grid gap-5 lg:grid-cols-12"
+              style={delay(200)}
+            >
+              <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#3A1F10] to-[#1E0F08] p-6 text-[#FBEEDB] shadow-[0_22px_45px_-26px_rgba(42,22,12,0.8)] sm:p-8 lg:col-span-4">
+                <div className="zr-stripes pointer-events-none absolute -right-10 top-0 h-full w-44 text-white opacity-[0.06]" />
+
+                <div className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-[#E9B47A]">
+                  <History size={20} />
+                </div>
+
+                <h2 className="relative mt-5 font-serif text-2xl font-black sm:text-3xl">
+                  {t("Bonus history", "Bonus tarixçəsi")}
+                </h2>
+                <p className="relative mt-1 text-xs text-[#CFAE8B]">
+                  {t(
+                    "Your recent points activity",
+                    "Son bonus əməliyyatların"
+                  )}
+                </p>
+
+                <p className="relative mt-6 font-serif text-5xl font-black text-[#E9B47A]">
+                  {transactions.length}
+                </p>
+                <p className="relative mt-1 text-[11px] font-black uppercase tracking-[0.24em] text-[#CFAE8B]">
+                  {t("Transactions", "Əməliyyat")}
+                </p>
+
+                <div className="relative mt-6 grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl bg-white/5 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#CFAE8B]">
+                      {t("Earned", "Qazanılıb")}
+                    </p>
+                    <p className="mt-0.5 font-serif text-lg font-black text-[#FBEEDB]">
+                      +{earned}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/5 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#CFAE8B]">
+                      {t("Redeemed", "İstifadə edilib")}
+                    </p>
+                    <p className="mt-0.5 font-serif text-lg font-black text-[#FBEEDB]">
+                      -{redeemed}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-[2rem] border border-[#E9D3B6] bg-[#FFFAF2] p-6 shadow-[0_20px_45px_-30px_rgba(60,28,10,0.45)] sm:p-8 lg:col-span-8">
+                {transactions.length === 0 ? (
+                  <div className="flex h-full min-h-[200px] flex-col items-center justify-center text-center">
+                    <p className="font-serif text-lg font-bold text-[#6B3A1B]">
+                      {t(
+                        "No bonus transactions yet.",
+                        "Hələ bonus əməliyyatı yoxdur."
+                      )}
+                    </p>
+                    <p className="mt-1 text-xs text-[#8A6A52]">
+                      {t(
+                        "Place an order from the menu to start earning points.",
+                        "Bal qazanmağa başlamaq üçün menyudan sifariş ver."
+                      )}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#EFE1CE]">
+                    {transactions.map((tx) => {
+                      const isEarned = tx.transaction_type === "earned";
+                      return (
+                        <div
+                          key={tx.id}
+                          className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
+                        >
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            <div
+                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                                isEarned
+                                  ? "bg-[#F6E4CB] text-[#A9692F]"
+                                  : "bg-[#2A160C] text-[#E9B47A]"
+                              }`}
+                            >
+                              {isEarned ? (
+                                <TrendingUp size={18} />
+                              ) : (
+                                <Wallet size={18} />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-[#2A160C]">
+                                {tx.description ||
+                                  (isEarned
+                                    ? t(
+                                        "Points earned",
+                                        "Bonus bal qazanıldı"
+                                      )
+                                    : t(
+                                        "Points redeemed",
+                                        "Bonus bal istifadə edildi"
+                                      ))}
+                              </p>
+                              <p className="text-xs text-[#8A6A52]">
+                                {new Date(tx.created_at).toLocaleDateString(
+                                  isAZ ? "az-AZ" : "en-US"
+                                )}
+                              </p>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`shrink-0 rounded-full px-3.5 py-1 font-serif text-sm font-black ${
+                              isEarned
+                                ? "bg-[#F6E4CB] text-[#8A501E]"
+                                : "bg-[#2A160C] text-[#E9B47A]"
+                            }`}
+                          >
+                            {isEarned
+                              ? `+${tx.points}`
+                              : `-${Math.abs(tx.points)}`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* ============ CTA BANNER ============ */}
+            <section
+              className="zr-rise relative overflow-hidden rounded-[2rem] bg-gradient-to-r from-[#F3D9B5] to-[#E8C597] p-6 sm:p-8"
+              style={delay(240)}
+            >
+              <div className="zr-stripes pointer-events-none absolute -right-10 top-0 h-full w-60 text-[#2A160C] opacity-[0.06]" />
+
+              <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-serif text-2xl font-black sm:text-3xl">
+                    {t(
+                      "Ready for your next cup?",
+                      "Növbəti fincana hazırsan?"
+                    )}
+                  </h2>
+                  <p className="mt-1 text-sm font-medium text-[#6B3A1B]">
+                    {t(
+                      "Every cup brings you closer to something special.",
+                      "Hər fincan səni xüsusi bir mükafata yaxınlaşdırır."
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/menu"
+                    className="zr-btn inline-flex items-center gap-2 rounded-full bg-[#2A160C] px-5 py-3 text-sm font-bold text-[#FBEEDB] hover:bg-[#3F2213]"
+                  >
+                    <Coffee size={16} />
+                    {t("Explore menu", "Menyuya bax")}
+                    <ArrowUpRight size={15} />
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="zr-btn inline-flex items-center gap-2 rounded-full border border-[#C9A87E] bg-white/80 px-5 py-3 text-sm font-bold text-[#4A2814] hover:bg-white"
+                  >
+                    <LogOut size={16} />
+                    {t("Log out", "Çıxış")}
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
         )}
       </div>
     </main>

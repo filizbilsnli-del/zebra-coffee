@@ -1,7 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import BottomNav from "@/components/BottomNav";
-import GlobalLanguageSwitch from "@/components/GlobalLanguageSwitch";
+import GlobalSiteElements from "@/components/GlobalSiteElements";
 import { LanguageProvider } from "@/context/LanguageContext";
 import "./globals.css";
 
@@ -31,15 +30,11 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} min-h-screen`}
       >
         <LanguageProvider>
-          <GlobalLanguageSwitch />
-
-          {/* MAIN CONTENT AREA */}
-          <div className="min-h-screen min-w-0">
-            {children}
-          </div>
-
-          {/* NAVIGATION */}
-          <BottomNav />
+          <GlobalSiteElements>
+            <div className="min-h-screen min-w-0">
+              {children}
+            </div>
+          </GlobalSiteElements>
         </LanguageProvider>
       </body>
     </html>

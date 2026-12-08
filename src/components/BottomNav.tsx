@@ -98,7 +98,7 @@ export default function BottomNav() {
       {/* DESKTOP TOP NAVIGATION */}
       <nav
         aria-label={isAZ ? "Əsas naviqasiya" : "Main navigation"}
-        className="fixed left-1/2 top-4 z-50 hidden -translate-x-1/2 md:block"
+        className="fixed left-1/2 top-0 z-50 hidden -translate-x-1/2 md:block"
       >
         <div className="flex items-center gap-1 rounded-full border border-[#e9dfd2] bg-[#faf7f1]/95 p-2 shadow-lg shadow-[#553b2c]/10 backdrop-blur-xl">
           {items.map((item) => {

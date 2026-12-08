@@ -12,6 +12,9 @@ import {
   ArrowRight,
   Star,
   Store,
+  Phone,
+Mail,
+
 } from "lucide-react";
 
 export default function AboutPage() {
@@ -400,7 +403,56 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+{/* CONTACT SECTION */}
+<section className="bg-[#faf7f1] px-5 py-16 md:px-10 md:py-20">
+  <div className="mx-auto max-w-6xl">
+    <div className="mb-12 text-center">
+      <p className="mb-3 text-xs font-bold tracking-[0.25em] text-[#b78355]">
+        {isAZ ? "ƏLAQƏ SAXLAYIN" : "GET IN TOUCH"}
+      </p>
 
+      <h2 className="text-3xl font-semibold md:text-5xl">
+        {isAZ ? "Sizinlə əlaqə saxlamağa şad olarıq." : "We would love to hear from you."}
+      </h2>
+
+      <p className="mx-auto mt-4 max-w-lg text-sm leading-7 text-[#8e7461]">
+        {isAZ
+          ? "Suallarınız və təklifləriniz üçün bizimlə əlaqə saxlayın."
+          : "Contact us for your questions, suggestions or feedback."}
+      </p>
+    </div>
+
+    <div className="mx-auto grid max-w-3xl gap-6 sm:grid-cols-2">
+      <a
+        href="tel:+994519271448"
+        className="group rounded-[2rem] border border-[#e6d9ca] bg-white p-8 text-center shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-xl"
+      >
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#f1e9df] text-[#80563D] transition group-hover:bg-[#80563D] group-hover:text-white">
+          <Phone size={27} />
+        </div>
+        <h3 className="text-lg font-bold">
+          {isAZ ? "Telefon" : "Phone"}
+        </h3>
+        <p className="mt-3 text-sm text-[#8e7461]">+994 51 927 14 48</p>
+      </a>
+
+      <a
+        href="mailto:shopcoffee@gmail.com"
+        className="group rounded-[2rem] border border-[#e6d9ca] bg-white p-8 text-center shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-xl"
+      >
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#f1e9df] text-[#80563D] transition group-hover:bg-[#80563D] group-hover:text-white">
+          <Mail size={27} />
+        </div>
+        <h3 className="text-lg font-bold">E-mail</h3>
+        <p className="mt-3 break-all text-sm text-[#8e7461]">
+          shopcoffee@gmail.com
+        </p>
+      </a>
+
+      
+    </div>
+  </div>
+</section>
       {/* FINAL VISIT SECTION */}
       <section className="relative isolate mx-auto my-16 flex min-h-[430px] w-[calc(100%-2.5rem)] max-w-7xl items-center justify-center overflow-hidden rounded-[2rem] px-6 py-20 text-center text-white md:my-20 md:px-12">
         <img
@@ -438,23 +490,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* FOOTER */}
-      <footer className="mx-auto w-full max-w-6xl px-5 pb-8 pt-4 text-center">
-        <div className="text-2xl font-bold tracking-[0.15em]">
-          ZEBRA<span className="text-[#b78355]">.</span>
-        </div>
-
-        <div className="mt-4 flex items-center justify-center gap-2 text-[#a47750]">
-          <Coffee size={16} />
-          <span className="text-xs tracking-wide">ZEBRA COFFEE</span>
-        </div>
-
-        <p className="mt-3 text-xs text-[#9b8675]">{t.footer}</p>
-
-        <p className="mt-5 text-[11px] text-[#b3a294]">
-          © 2026 Zebra Coffee. All rights reserved.
-        </p>
-      </footer>
+    
     </main>
   );
 }

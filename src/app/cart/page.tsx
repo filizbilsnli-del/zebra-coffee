@@ -611,22 +611,7 @@ const eligibleMonthlyAddonItems = items.filter((item) => {
   return (
     <main className="min-h-screen bg-[#FCFAF6] px-5 py-8 pb-28 text-[#49372C] md:px-10">
       <div className="mx-auto max-w-5xl">
-        <header className="mb-10">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#76563F] text-xl font-black text-[#f5e7d1]">
-              Z
-            </div>
-
-            <div>
-              <h1 className="text-xl font-black tracking-[0.16em]">
-                ZEBRA
-              </h1>
-              <p className="text-[9px] font-bold tracking-[0.35em] text-[#A08065]">
-                COFFEE HOUSE
-              </p>
-            </div>
-          </div>
-        </header>
+        
 
         {successOrder !== null ? (
           <section className="rounded-[28px] border border-[#F0E8DE] bg-white px-6 py-16 text-center shadow-sm">
